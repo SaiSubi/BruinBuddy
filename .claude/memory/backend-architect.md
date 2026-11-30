@@ -1,9 +1,10 @@
 # Memory — `backend-architect`
 
-*Last updated: 2026-10-20*
+*Last updated: 2026-11-30*
 
 ## 1. Core Backend Architecture (`backend/app/`)
 - **Entrypoint:** `main.py` mounts API routers and serves static frontend assets from `frontend/dist` when built.
+- **Health check (`GET /api/health`, issue #41):** Fly's HTTP check (`fly.toml`) hits it. It runs `SELECT 1` through `db()`; if the database is unreachable it returns `503` with `ok: false, db: "down"` (Fly then marks the machine unhealthy), otherwise `db: "ok"` plus the `llm`/`auth`/`billing` modes. Keep it cheap and public, with no secrets in the body.
 - **Auth (`accounts.py`, `auth.py`):**
   - Dual-mode: In production (`AUTH_PROVIDER=supabase`), verifies Supabase JWTs via JWKS and requires `SUPABASE_ANON_KEY`. Locally (`AUTH_PROVIDER` empty), uses local email/password accounts stored in SQLite.
   - `users.account_type` (`student`/`instructor`) only gates course creation and the welcome screen, never course roles. Supabase users get it from signup metadata (default `student`); `PUT /api/me/account-type` lets a fresh account (no memberships, else 409) take the role picked before Google sign-in.
