@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from . import accounts, assignments, billing, chats, config, courses, dashboard, materials, members, qna, tracing
-from .db import init_db
+from .db import db, init_db
 
 _google = {"at": 0.0, "enabled": False}
 
@@ -63,8 +64,17 @@ def public_config():
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "llm": "mock" if config.MOCK_LLM else ("ready" if config.OPENROUTER_API_KEY else "no_key"),
+    # Fly's health check hits this route, so a machine that can't reach the database must not report healthy.
+    try:
+        with db() as conn:
+            conn.execute("SELECT 1").fetchone()
+        db_ok = True
+    except Exception:
+        db_ok = False
+    body = {"ok": db_ok, "db": "ok" if db_ok else "down",
+            "llm": "mock" if config.MOCK_LLM else ("ready" if config.OPENROUTER_API_KEY else "no_key"),
             "auth": config.AUTH_PROVIDER, "billing": config.billing_mode()}
+    return body if db_ok else JSONResponse(body, status_code=503)
 
 
 if config.FRONTEND_DIST.exists():

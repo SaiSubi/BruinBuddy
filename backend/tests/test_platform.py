@@ -116,9 +116,22 @@ def test_files_redirect_to_signed_storage_url(app, monkeypatch):
     assert TestClient(app).get(file_url(c["notes"]), follow_redirects=False).status_code == 502
 
 
+def test_health_reports_database_down(app, monkeypatch):
+    from contextlib import contextmanager
+    from app import main
+
+    @contextmanager
+    def broken():
+        raise RuntimeError("database unreachable")
+        yield
+    monkeypatch.setattr(main, "db", broken)
+    r = TestClient(app).get("/api/health")
+    assert r.status_code == 503 and r.json()["ok"] is False and r.json()["db"] == "down"
+
+
 def test_health_and_config(app):
     h = TestClient(app).get("/api/health").json()
-    assert h == {"ok": True, "llm": "mock", "auth": "local", "billing": "mock"}
+    assert h == {"ok": True, "db": "ok", "llm": "mock", "auth": "local", "billing": "mock"}
     cfg = TestClient(app).get("/api/config").json()
     assert cfg["auth"]["provider"] == "local" and cfg["auth"]["supabase_anon_key"] == ""
     assert cfg["upload"]["types"] == [".pdf", ".txt", ".md"]
