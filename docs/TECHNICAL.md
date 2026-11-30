@@ -235,7 +235,7 @@ All routes except the public ones need `Authorization: Bearer <token>`. Course r
 
 | Route | Who | Purpose |
 |---|---|---|
-| `GET /api/health`, `GET /api/config` | public | Liveness; auth provider, Supabase URL and anon key, billing mode |
+| `GET /api/health`, `GET /api/config` | public | Health (runs `SELECT 1`; 503 with `db: "down"` when the database is unreachable, so Fly's check fails); auth provider, Supabase URL and anon key, billing mode |
 | `POST /api/auth/signup`, `POST /api/auth/login` | public, local provider only | Email + password accounts for development |
 | `POST /api/stripe/webhook` | Stripe (signed) | Activate paid courses |
 | `GET /files/{doc_id}?t=` | signed link | Short-lived, document-bound link; redirects to Supabase Storage in production |
